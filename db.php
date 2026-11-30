@@ -2,6 +2,8 @@
 // Sao chép config.example.php thành config.local.php và điền cấu hình máy bạn.
 $configFile = __DIR__ . '/config.local.php';
 if (!is_file($configFile)) {
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, "Missing config.local.php.\n"); exit(1); }
+    http_response_code(503);
     exit('Thiếu config.local.php. Hãy sao chép config.example.php và điền thông tin kết nối.');
 }
 $config = require $configFile;
@@ -22,5 +24,7 @@ try {
         ]
     );
 } catch (PDOException $e) {
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, "Cannot connect to database. Check MySQL and config.local.php.\n"); exit(1); }
+    http_response_code(503);
     exit('Không thể kết nối database. Hãy kiểm tra MySQL và thông tin kết nối.');
 }

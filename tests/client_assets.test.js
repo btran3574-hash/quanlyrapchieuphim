@@ -1,0 +1,12 @@
+const assert=require('assert');
+const fs=require('fs');
+const path=require('path');
+const root=path.join(__dirname,'..');
+const assets=['appearance.js','datve.js','footer_editor.js','ghe.js','home.js','poster_preview.js','reservation_timer.js','suatchieu.js'];
+for(const name of assets) assert(fs.statSync(path.join(root,'assets','js',name)).isFile());
+assert(fs.statSync(path.join(root,'assets','css','style.css')).isFile());
+const routing=fs.readFileSync(path.join(root,'.htaccess'),'utf8');
+assert(routing.includes('assets/js/$1.js'));
+assert(routing.includes('assets/css/style.css'));
+for(const name of ['appearance.js','datve.js','footer_editor.js','ghe.js','reservation_timer.js','suatchieu.js','style.css']) assert(!fs.existsSync(path.join(root,name)));
+console.log('PASS: canonical assets exist; redundant forwarding files removed; Apache compatibility routes configured');

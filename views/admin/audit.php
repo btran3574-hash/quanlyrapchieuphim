@@ -1,0 +1,10 @@
+<div class="admin-content commerce-admin"><div class="page-header"><div><h1>Nhật ký thao tác</h1><p class="muted">Theo dõi người thực hiện và thời gian thay đổi. Nhật ký chỉ hiển thị, không có nút sửa hoặc xóa.</p></div><a href="dulieu.php" class="btn btn-ghost">Sao lưu dữ liệu</a></div>
+<?php showError($error); ?>
+<section class="card"><form method="get" class="grid grid-3">
+<div class="form-group"><label>Tìm người hoặc nội dung</label><input name="q" value="<?= h($q) ?>" placeholder="Tên tài khoản, nội dung…"></div>
+<div class="form-group"><label>Thao tác</label><select name="action"><option value="">Tất cả thao tác</option><?php foreach (auditLabels() as $key=>$name): ?><option value="<?= h($key) ?>" <?= $action===$key?'selected':'' ?>><?= h($name) ?></option><?php endforeach; ?></select></div>
+<?php field('tu','Từ ngày',$from,'date',false);field('den','Đến ngày',$to,'date',false); ?>
+<div class="form-actions"><button class="btn btn-accent">Lọc nhật ký</button><a class="btn btn-ghost" href="nhatky.php">Làm mới</a></div></form></section>
+<section class="card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Đối tượng</th><th>Nội dung</th></tr></thead><tbody>
+<?php foreach ($logs as $log): ?><tr><td style="white-space:nowrap"><?= h(date('d/m/Y H:i:s',strtotime($log['ThoiGian']))) ?></td><td><strong><?= h($log['TenTaiKhoan']) ?></strong><br><small><?= h(label($log['VaiTro'])) ?></small></td><td><span class="badge badge-info"><?= h(auditLabels()[$log['HanhDong']]??$log['HanhDong']) ?></span></td><td><?= h($log['DoiTuong']) ?><?= $log['MaDoiTuong']!==null?' #'.h($log['MaDoiTuong']):'' ?></td><td style="min-width:240px;overflow-wrap:anywhere"><?= h($log['MoTa']) ?></td></tr><?php endforeach; ?>
+<?php if (!$logs): ?><tr><td colspan="5" class="commerce-empty">Chưa có thao tác phù hợp.</td></tr><?php endif; ?></tbody></table></div><?php renderPagination($pager); ?></section></div><?php adminPageFoot(); ?>

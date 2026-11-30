@@ -1,16 +1,19 @@
 <?php
-require 'app.php'; requireLogin(['QuanTriVien']);
+require __DIR__ . '/admin_app.php';
+require_once APP_ROOT . '/services/admin_queries.php';
 $error=''; $id=0; $data=[];
-$movies=query('SELECT MaPhim,TenPhim FROM phim ORDER BY TenPhim')->fetchAll(PDO::FETCH_KEY_PAIR);
+$movieRows=query('SELECT MaPhim,TenPhim,ThoiLuong FROM phim ORDER BY TenPhim')->fetchAll();
+$movies=array_column($movieRows,'TenPhim','MaPhim');
+$durations=array_column($movieRows,'ThoiLuong','MaPhim');
 $rooms=query('SELECT MaPhong,TenPhong FROM phongchieu ORDER BY TenPhong')->fetchAll(PDO::FETCH_KEY_PAIR);
 if($_SERVER['REQUEST_METHOD']==='POST') {
+    requireLogin(['QuanTriVien']);
     checkCsrf();
     try {
         $id=input('id')==='0'?0:positiveInt(input('id'));
         $action=input('action');
         if(!in_array($action,['save','delete'],true)) throw new RuntimeException('Thao tác không hợp lệ.');
         $pdo->beginTransaction();
-        // Khóa phòng: hai yêu cầu tạo lịch đồng thời không thể tạo lịch trùng.
         $roomId=positiveInt(input('MaPhong'));
         $room=query('SELECT * FROM phongchieu WHERE MaPhong=? FOR UPDATE',[$roomId])->fetch();
         if(!$room) throw new RuntimeException('Phòng không tồn tại.');
@@ -23,35 +26,53 @@ if($_SERVER['REQUEST_METHOD']==='POST') {
             $movieId=positiveInt(input('MaPhim'));
             $movie=query('SELECT * FROM phim WHERE MaPhim=? FOR UPDATE',[$movieId])->fetch();
             if(!$movie) throw new RuntimeException('Phim không tồn tại.');
-            $start=input('ThoiGianBatDau'); $end=input('ThoiGianKetThuc'); $price=input('GiaVe'); $status=input('TrangThai');
-            if(!validDate($start,'Y-m-d\TH:i') || !validDate($end,'Y-m-d\TH:i') || $end<=$start) throw new RuntimeException('Thời gian chiếu không hợp lệ; kết thúc phải sau bắt đầu.');
-            if(!preg_match('/^\d{1,8}(\.\d{1,2})?$/',$price)) throw new RuntimeException('Giá vé từ 0 đến 99999999.99.');
-            if(!in_array($status,['MoBan','DongBan','DaHuy'],true)) throw new RuntimeException('Trạng thái không hợp lệ.');
-            $startSql=str_replace('T',' ',$start).':00'; $endSql=str_replace('T',' ',$end).':00';
+            $day=input('NgayChieu'); $startTime=input('GioBatDau'); $endTime=input('GioKetThuc');
+            $price=input('GiaVe'); $status=input('TrangThai');
+            if(!validDate($day) || !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/',$startTime)) throw new RuntimeException('Ngày chiếu hoặc giờ bắt đầu không hợp lệ.');
+            $startAt=new DateTimeImmutable($day.' '.$startTime.':00');
+            if(input('TuChinhKetThuc')==='1') {
+                if(!preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/',$endTime)) throw new RuntimeException('Giờ kết thúc không hợp lệ.');
+                $endAt=new DateTimeImmutable($day.' '.$endTime.':00');
+                if($endAt<=$startAt) $endAt=$endAt->modify('+1 day');
+                // Preserve an existing schedule exactly when only its status is edited.
+                if($old && substr($old['ThoiGianBatDau'],0,16)===$day.' '.$startTime && substr($old['ThoiGianKetThuc'],11,5)===$endTime) {
+                    $startAt=new DateTimeImmutable($old['ThoiGianBatDau']);
+                    $endAt=new DateTimeImmutable($old['ThoiGianKetThuc']);
+                }
+            } else {
+                $endAt=$startAt->modify('+'.(int)$movie['ThoiLuong'].' minutes');
+            }
+            if($endAt<=$startAt || (int)$endAt->format('Y')>9999) throw new RuntimeException('Thời gian kết thúc không hợp lệ.');
+            if(!preg_match('/^\d{1,8}(\.\d{1,2})?$/',$price)) throw new RuntimeException('Giá vé không hợp lệ.');
+            if(!in_array($status,appConfig('statuses.show'),true)) throw new RuntimeException('Trạng thái không hợp lệ.');
+            $startSql=$startAt->format('Y-m-d H:i:s'); $endSql=$endAt->format('Y-m-d H:i:s');
             $hasTickets=$id && query('SELECT COUNT(*) FROM ve WHERE MaSuatChieu=?',[$id])->fetchColumn()>0;
-            if($hasTickets && ($old['MaPhim']!=$movieId || $old['MaPhong']!=$roomId || $old['ThoiGianBatDau']!==$startSql || $old['ThoiGianKetThuc']!==$endSql || (float)$old['GiaVe']!==(float)$price || $status==='DaHuy')) throw new RuntimeException('Suất đã có vé: chỉ được chuyển Mở bán / Đóng bán, không đổi lịch, giá hoặc hủy.');
+            if($hasTickets && ($old['MaPhim']!=$movieId || $old['MaPhong']!=$roomId || $old['ThoiGianBatDau']!==$startSql || $old['ThoiGianKetThuc']!==$endSql || (float)$old['GiaVe']!==(float)$price || $status==='DaHuy')) throw new RuntimeException('Suất đã có vé: chỉ được chuyển Mở bán / Đóng bán.');
             if(!$hasTickets && $startSql<=date('Y-m-d H:i:s')) throw new RuntimeException('Thời gian bắt đầu phải ở tương lai.');
-            if(strtotime($endSql)-strtotime($startSql)<(int)$movie['ThoiLuong']*60) throw new RuntimeException('Khoảng thời gian chiếu ngắn hơn thời lượng phim.');
-            if(($movie['NgayKhoiChieu'] && substr($start,0,10)<$movie['NgayKhoiChieu']) || ($movie['NgayKetThuc'] && substr($start,0,10)>$movie['NgayKetThuc'])) throw new RuntimeException('Suất chiếu nằm ngoài khoảng ngày chiếu của phim.');
-            if($status==='MoBan' && ($room['TrangThai']!=='HoatDong' || $movie['TrangThai']==='NgungChieu')) throw new RuntimeException('Chỉ mở bán khi phòng hoạt động và phim chưa ngừng chiếu.');
-            if($status!=='DaHuy' && query("SELECT MaSuatChieu FROM suatchieu WHERE MaPhong=? AND MaSuatChieu<>? AND TrangThai<>'DaHuy' AND ThoiGianBatDau<? AND ThoiGianKetThuc>? LIMIT 1",[$roomId,$id,$endSql,$startSql])->fetch()) throw new RuntimeException('Lịch chiếu bị trùng với suất khác trong cùng phòng.');
+            if(strtotime($endSql)-strtotime($startSql)<(int)$movie['ThoiLuong']*60) throw new RuntimeException('Khoảng thời gian ngắn hơn thời lượng phim.');
+            if($status==='MoBan' && ($room['TrangThai']!=='HoatDong' || $movie['TrangThai']==='NgungChieu')) throw new RuntimeException('Chỉ mở bán khi phòng hoạt động và phim chưa ngừng.');
+            if($status!=='DaHuy' && query("SELECT MaSuatChieu FROM suatchieu WHERE MaPhong=? AND MaSuatChieu<>? AND TrangThai<>'DaHuy' AND ThoiGianBatDau<? AND ThoiGianKetThuc>? LIMIT 1",[$roomId,$id,$endSql,$startSql])->fetch()) throw new RuntimeException('Lịch chiếu bị trùng.');
             $params=[$movieId,$roomId,$startSql,$endSql,$price,$status];
             if($id){$params[]=$id;query('UPDATE suatchieu SET MaPhim=?,MaPhong=?,ThoiGianBatDau=?,ThoiGianKetThuc=?,GiaVe=?,TrangThai=? WHERE MaSuatChieu=?',$params);}
             else query('INSERT INTO suatchieu (MaPhim,MaPhong,ThoiGianBatDau,ThoiGianKetThuc,GiaVe,TrangThai) VALUES (?,?,?,?,?,?)',$params);
         }
+        $auditId=$id?:$pdo->lastInsertId();
+        logAudit($action==='delete'?'delete':($old?'update':'create'),'suatchieu',$auditId,$action==='delete'?'Xóa suất chiếu #'.$auditId:'Lưu suất chiếu #'.$auditId.' · '.$startSql.' · Giá '.money($price));
         $pdo->commit();flash('Đã cập nhật suất chiếu.');redirect('suatchieu.php');
     }catch(Throwable $e){$error=errorMessage($e);$data=$_POST;}
 }elseif(input('sua',$_GET)!==''){
     $data=query('SELECT * FROM suatchieu WHERE MaSuatChieu=?',[input('sua',$_GET)])->fetch();
-    if($data){$id=$data['MaSuatChieu'];foreach(['ThoiGianBatDau','ThoiGianKetThuc'] as $key)$data[$key]=str_replace(' ','T',substr($data[$key],0,16));}
+    if($data){
+        $id=$data['MaSuatChieu'];
+        $data['NgayChieu']=substr($data['ThoiGianBatDau'],0,10);
+        $data['GioBatDau']=substr($data['ThoiGianBatDau'],11,5);
+        $data['GioKetThuc']=substr($data['ThoiGianKetThuc'],11,5);
+        $data['TuChinhKetThuc']='1';
+    }
     else {$data=[];$error='Không tìm thấy suất chiếu.';}
 }
-$q=input('q',$_GET);$pattern='%'.strtr($q,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
-$rows=query("SELECT s.*,p.TenPhim,r.TenPhong FROM suatchieu s JOIN phim p ON p.MaPhim=s.MaPhim JOIN phongchieu r ON r.MaPhong=s.MaPhong WHERE p.TenPhim LIKE ? ESCAPE '!' ORDER BY s.ThoiGianBatDau DESC",[$pattern])->fetchAll();
-pageHeader('Suất chiếu'); ?><h1>Quản lý suất chiếu</h1><?php showError($error); ?><section><h2><?= $id?'Sửa suất #'.h($id):'Thêm suất chiếu' ?></h2><form method="post"><?php csrf(); ?><input type="hidden" name="id" value="<?= h($id) ?>"><input type="hidden" name="action" value="save"><div class="grid"><?php
-selectField('MaPhim','Phim',$movies,input('MaPhim',$data));selectField('MaPhong','Phòng',$rooms,input('MaPhong',$data));
-field('ThoiGianBatDau','Bắt đầu',input('ThoiGianBatDau',$data),'datetime-local');field('ThoiGianKetThuc','Kết thúc',input('ThoiGianKetThuc',$data),'datetime-local');
-field('GiaVe','Giá vé (đồng)',input('GiaVe',$data));selectField('TrangThai','Trạng thái',['MoBan'=>'Mở bán','DongBan'=>'Đóng bán','DaHuy'=>'Đã hủy'],input('TrangThai',$data)?:'MoBan'); ?></div><button>Lưu suất chiếu</button><a href="suatchieu.php">Hủy / thêm mới</a></form></section>
-<section><form method="get" class="toolbar"><?php field('q','Tìm theo tên phim',$q,'text',false); ?><button>Tìm</button></form><div class="table-wrap"><table><tr><th>Mã</th><th>Phim / Phòng</th><th>Bắt đầu</th><th>Kết thúc</th><th>Giá</th><th>Trạng thái</th><th>Thao tác</th></tr>
-<?php foreach($rows as $row): ?><tr><td><?= h($row['MaSuatChieu']) ?></td><td><?= h($row['TenPhim']) ?><br><small><?= h($row['TenPhong']) ?></small></td><td><?= h($row['ThoiGianBatDau']) ?></td><td><?= h($row['ThoiGianKetThuc']) ?></td><td><?= money($row['GiaVe']) ?></td><td><?= h(label($row['TrangThai'])) ?></td><td><a href="suatchieu.php?sua=<?= h($row['MaSuatChieu']) ?>">Sửa</a><form method="post" onsubmit="return confirm('Xóa suất chiếu chưa có vé này?');"><?php csrf(); ?><input type="hidden" name="id" value="<?= h($row['MaSuatChieu']) ?>"><input type="hidden" name="MaPhong" value="<?= h($row['MaPhong']) ?>"><input type="hidden" name="action" value="delete"><button class="danger">Xóa</button></form></td></tr><?php endforeach; ?>
-<?php if(!$rows): ?><tr><td colspan="7">Chưa có suất chiếu phù hợp.</td></tr><?php endif; ?></table></div></section><?php pageFooter(); ?>
+$q=input('q',$_GET);
+[$rows,$pager] = adminShowList($q);
+
+adminPageHead('Quản lý suất chiếu');
+require APP_ROOT . '/views/admin/shows.php';

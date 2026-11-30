@@ -1,6 +1,11 @@
 Options -Indexes
+RewriteEngine On
+RewriteRule ^(appearance|datve|footer_editor|ghe|reservation_timer|suatchieu)\.js$ assets/js/$1.js [L]
+RewriteRule ^style\.css$ assets/css/style.css [L]
+RewriteRule ^thongke\.php$ dashboard.php [L,QSA]
+RedirectMatch 403 "(^|/)(bin|tests|includes|services|views|migrations|backups)(/|$)"
 RedirectMatch 403 "(^|/)\."
-<FilesMatch "^(config\..*\.php|db\.php|app\.php|catalog\.php|admin_catalog\.php|auth_helpers\.php|ticket_service\.php)$">
+<FilesMatch "^(config\..*\.php|db\.php|app\.php|catalog\.php|admin_app\.php|admin_catalog\.php|admin_commerce\.php|admin_seats\.php|dashboard_overview\.php|appearance_editor\.php)$">
     Require all denied
 </FilesMatch>
 <FilesMatch "(^\.|\.(md|sql|bak|log)$)">

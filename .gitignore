@@ -8,7 +8,12 @@
 /node_modules/
 *.log
 *.sql
+!/schema.sql
+!/migration_*.sql
+!/migrations/legacy/*.sql
 *.sql.gz
 *.bak
 /backups/
 /tmp/
+__pycache__/
+*.pyc

@@ -1,0 +1,24 @@
+<?php
+if (!defined('APP_ROOT')) define('APP_ROOT', dirname(__DIR__));
+$GLOBALS['APP_CONFIG'] = require __DIR__ . '/config.php';
+require_once __DIR__ . '/support.php';
+require_once __DIR__ . '/money.php';
+require_once __DIR__ . '/database_lock.php';
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/presentation.php';
+require_once __DIR__ . '/pagination.php';
+require_once __DIR__ . '/settings_cache.php';
+require_once APP_ROOT . '/views/layouts/public.php';
+date_default_timezone_set(appConfig('timezone'));
+session_set_cookie_params(['httponly'=>true,'samesite'=>'Lax','secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off']);
+session_start();
+databaseGate();
+require_once APP_ROOT . '/db.php';
+require_once APP_ROOT . '/services/site_settings.php';
+require_once APP_ROOT . '/services/appearance_settings.php';
+require_once APP_ROOT . '/services/reservation_service.php';
+require_once APP_ROOT . '/services/audit_service.php';
+$pdo->exec('SET time_zone = ' . $pdo->quote(appConfig('sql_timezone')));
+$authVersion=settingRecord('system_auth_version')?:'initial';
+refreshSessionVersion($authVersion);
+$_SESSION['csrf'] = $_SESSION['csrf'] ?? bin2hex(random_bytes(32));
