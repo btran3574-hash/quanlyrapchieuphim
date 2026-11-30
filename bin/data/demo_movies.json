@@ -1,0 +1,161 @@
+[
+  {
+    "title": "Inception",
+    "minutes": 148,
+    "genres": [
+      "Khoa học viễn tưởng",
+      "Hành động",
+      "Tâm lý"
+    ],
+    "description": "Một chuyên gia xâm nhập giấc mơ nhận nhiệm vụ gieo một ý tưởng vào tiềm thức, trong khi phải đối mặt với ký ức của chính mình.",
+    "source": "Inception",
+    "poster_slug": "inception",
+    "poster": "images/posters/demo-inception.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/27205",
+    "information_source": "https://en.wikipedia.org/wiki/Inception"
+  },
+  {
+    "title": "Interstellar",
+    "minutes": 169,
+    "genres": [
+      "Khoa học viễn tưởng",
+      "Phiêu lưu",
+      "Tâm lý"
+    ],
+    "description": "Một nhóm phi hành gia đi qua hố sâu không gian để tìm nơi sinh sống mới cho nhân loại, với hy vọng và tình thân làm điểm tựa.",
+    "source": "Interstellar_(film)",
+    "poster_slug": "interstellar",
+    "poster": "images/posters/demo-interstellar.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/157336",
+    "information_source": "https://en.wikipedia.org/wiki/Interstellar_(film)"
+  },
+  {
+    "title": "Avatar",
+    "minutes": 162,
+    "genres": [
+      "Khoa học viễn tưởng",
+      "Phiêu lưu",
+      "Hành động"
+    ],
+    "description": "Trên hành tinh Pandora, một cựu quân nhân kết nối với người Na’vi và phải lựa chọn giữa nhiệm vụ được giao và thế giới anh muốn bảo vệ.",
+    "source": "Avatar_(2009_film)",
+    "poster_slug": "avatar",
+    "poster": "images/posters/demo-avatar.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/jRXYjXNq0Cs2TcJjLkki24MLp7u.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/19995",
+    "information_source": "https://en.wikipedia.org/wiki/Avatar_(2009_film)"
+  },
+  {
+    "title": "Titanic",
+    "minutes": 194,
+    "genres": [
+      "Tình cảm",
+      "Tâm lý"
+    ],
+    "description": "Hai người trẻ từ những tầng lớp khác nhau gặp nhau trên con tàu Titanic, bắt đầu một chuyện tình giữa hành trình vượt Đại Tây Dương.",
+    "source": "Titanic_(1997_film)",
+    "poster_slug": "titanic",
+    "poster": "images/posters/demo-titanic.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/9xjZS2rlVxm8SFx8kPC3aIGCOYQ.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/597",
+    "information_source": "https://en.wikipedia.org/wiki/Titanic_(1997_film)"
+  },
+  {
+    "title": "Coco",
+    "minutes": 105,
+    "genres": [
+      "Hoạt hình",
+      "Gia đình",
+      "Âm nhạc"
+    ],
+    "description": "Cậu bé Miguel bước vào thế giới của người đã khuất để theo đuổi âm nhạc và khám phá những câu chuyện về gia đình mình.",
+    "source": "Coco_(2017_film)",
+    "poster_slug": "coco",
+    "poster": "images/posters/demo-coco.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/gGEsBPAijhVUFoiNpgZXqRVWJt2.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/354912",
+    "information_source": "https://en.wikipedia.org/wiki/Coco_(2017_film)"
+  },
+  {
+    "title": "Inside Out",
+    "minutes": 95,
+    "genres": [
+      "Hoạt hình",
+      "Gia đình",
+      "Phiêu lưu"
+    ],
+    "description": "Những cảm xúc bên trong cô bé Riley cùng tìm cách thích nghi khi gia đình chuyển đến một thành phố mới.",
+    "source": "Inside_Out_(2015_film)",
+    "poster_slug": "inside-out",
+    "poster": "images/posters/demo-inside-out.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/2H1TmgdfNtsKlU9jKdeNyYL5y8T.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/150540",
+    "information_source": "https://en.wikipedia.org/wiki/Inside_Out_(2015_film)"
+  },
+  {
+    "title": "Zootopia",
+    "minutes": 108,
+    "genres": [
+      "Hoạt hình",
+      "Gia đình",
+      "Phiêu lưu"
+    ],
+    "description": "Nữ cảnh sát thỏ Judy Hopps hợp tác cùng cáo Nick Wilde để điều tra những vụ mất tích bí ẩn trong thành phố động vật.",
+    "source": "Zootopia",
+    "poster_slug": "zootopia",
+    "poster": "images/posters/demo-zootopia.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/hlK0e0wAQ3VLuJcsfIYPvb4JVud.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/269149",
+    "information_source": "https://en.wikipedia.org/wiki/Zootopia"
+  },
+  {
+    "title": "Spider-Man: Across the Spider-Verse",
+    "minutes": 140,
+    "genres": [
+      "Hoạt hình",
+      "Hành động",
+      "Phiêu lưu"
+    ],
+    "description": "Miles Morales bước vào đa vũ trụ và gặp những Người Nhện khác, rồi phải tự chọn con đường để bảo vệ những người mình yêu thương.",
+    "source": "Spider-Man:_Across_the_Spider-Verse",
+    "poster_slug": "spider-verse",
+    "poster": "images/posters/demo-spider-verse.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/569094",
+    "information_source": "https://en.wikipedia.org/wiki/Spider-Man:_Across_the_Spider-Verse"
+  },
+  {
+    "title": "Your Name",
+    "minutes": 106,
+    "genres": [
+      "Hoạt hình",
+      "Tình cảm",
+      "Kỳ ảo"
+    ],
+    "description": "Hai học sinh sống ở những nơi khác nhau bất ngờ hoán đổi cơ thể, mở ra một mối liên kết vượt qua khoảng cách và thời gian.",
+    "source": "Your_Name",
+    "poster_slug": "your-name",
+    "poster": "images/posters/demo-your-name.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/q719jXXEzOoYaps6babgKnONONX.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/372058",
+    "information_source": "https://en.wikipedia.org/wiki/Your_Name"
+  },
+  {
+    "title": "Spirited Away",
+    "minutes": 125,
+    "genres": [
+      "Hoạt hình",
+      "Phiêu lưu",
+      "Kỳ ảo"
+    ],
+    "description": "Cô bé Chihiro lạc vào thế giới linh hồn và phải tìm lòng can đảm để giải cứu cha mẹ, đồng thời tìm đường trở về nhà.",
+    "source": "Spirited_Away",
+    "poster_slug": "spirited-away",
+    "poster": "images/posters/demo-spirited-away.jpg",
+    "poster_source": "https://image.tmdb.org/t/p/w500/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg",
+    "poster_page": "https://www.themoviedb.org/movie/129",
+    "information_source": "https://en.wikipedia.org/wiki/Spirited_Away"
+  }
+]

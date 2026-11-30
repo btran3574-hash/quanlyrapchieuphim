@@ -103,6 +103,8 @@ $pdo->commit();echo json_encode(compact('users','movie','room','seats','show'));
             sql('DELETE FROM phim WHERE MaPhim=?', [movie], False)
         if fixture.get('extra_genre'):
             sql('DELETE FROM theloai WHERE MaTheLoai=?', [fixture['extra_genre']], False)
+        for genre in fixture.get('extra_genres',[]):
+            sql('DELETE FROM theloai WHERE MaTheLoai=?',[genre],False)
         sql('DELETE FROM taikhoan WHERE TenDangNhap LIKE ?', [cls.tag + '%'], False)
         sql('DELETE FROM sanpham WHERE TenSanPham LIKE ?', [cls.tag + '%'], False)
         sql('DELETE FROM magiamgia WHERE Ten LIKE ?', [cls.tag + '%'], False)
@@ -567,6 +569,126 @@ $q=$pdo->prepare("INSERT INTO ve(MaSuatChieu,MaGhe,MaKhachHang,GiaVe,TrangThai,T
         self.assertFalse(sql('SELECT MaTinTuc FROM tintuc WHERE TieuDe=?',[self.tag+'-invalid']))
         self.browsers[0].request(route,dict(data,TieuDe='',NoiDung=''))
         self.assertTrue(sql("SELECT MaNhatKy FROM nhatky WHERE TenTaiKhoan=? AND DoiTuong='tintuc'",[self.tag+'-0']))
+
+    def test_28_admin_ticket_deletion_backup_and_history(self):
+        product=self.create_product('ticket-delete')
+        sql("INSERT INTO phim(TenPhim,ThoiLuong,TrangThai) VALUES (?,120,'DangChieu')",[self.tag+'-delete-movie'],False)
+        movie=sql('SELECT MaPhim FROM phim WHERE TenPhim=?',[self.tag+'-delete-movie'])[0]['MaPhim']
+        self.fixture.setdefault('extra_movies',[]).append(movie)
+        sql("INSERT INTO suatchieu(MaPhim,MaPhong,ThoiGianBatDau,ThoiGianKetThuc,GiaVe,TrangThai) VALUES (?,?,'2099-12-05 19:00:00','2099-12-05 21:00:00',100000,'MoBan')",[movie,self.fixture['room']],False)
+        show=sql('SELECT MaSuatChieu FROM suatchieu WHERE MaPhim=?',[movie])[0]['MaSuatChieu']
+        old_show=self.fixture['show']
+        try:
+            self.fixture['show']=show
+            paid,_=self.book()
+            self.select_order(paid,product,1)
+            self.pay(paid)
+            pending,_=self.book()
+            control,_=self.book(actor=3)
+        finally:
+            self.fixture['show']=old_show
+        sql('INSERT INTO danhgia(MaPhim,MaTaiKhoan,Diem,NoiDung) VALUES (?,?,5,?)',[movie,self.fixture['users'][2],self.tag+'-delete-review'],False)
+        fields={'csrf':self.tokens[0],'action':'preview','ids[0]':str(paid),'ids[1]':str(pending)}
+        for actor in [1,2]:
+            self.assertEqual(self.browsers[actor].request('xoave.php',dict(fields,csrf=self.tokens[actor]))[0],403)
+            if actor==1:
+                self.assertNotIn('ticketDeleteSelection',self.browsers[actor].request('ve.php')[2])
+        self.assertEqual(self.browsers[0].request('xoave.php',dict(fields,csrf='bad'))[0],403)
+        _,_,html=self.browsers[0].request('xoave.php',fields)
+        self.assertIn('2 vé',html)
+        self.assertIn('đánh giá',html)
+        token=re.search(r'name="delete_token" value="([^"]+)"',html).group(1)
+        confirm={'csrf':self.tokens[0],'action':'confirm','delete_token':token,'confirmation':'WRONG'}
+        self.browsers[0].request('xoave.php',confirm)
+        self.assertTrue(sql('SELECT MaVe FROM ve WHERE MaVe=?',[paid]))
+        confirm['confirmation']='XOA VE'
+        sql('UPDATE ve SET TenNguoiMua=? WHERE MaVe=?',[self.tag+'-changed',paid],False)
+        self.assertIn('đã thay đổi',self.browsers[0].request('xoave.php',confirm)[2])
+        self.assertTrue(sql('SELECT MaVe FROM ve WHERE MaVe=?',[paid]))
+        _,_,html=self.browsers[0].request('xoave.php',fields)
+        confirm['delete_token']=re.search(r'name="delete_token" value="([^"]+)"',html).group(1)
+        _,url,html=self.browsers[0].request('xoave.php',confirm)
+        self.assertIn('ve.php',url)
+        backup=re.search(r'before-ticket-delete-\d{8}-\d{6}-[a-f0-9]{16}\.json',html).group(0)
+        try:
+            for table in ['ve','thanhtoan','donhang','donhang_sanpham']:
+                self.assertFalse(sql('SELECT MaVe FROM '+table+' WHERE MaVe IN (?,?)',[paid,pending]))
+            self.assertFalse(sql('SELECT MaDanhGia FROM danhgia WHERE MaPhim=?',[movie]))
+            self.assertTrue(sql('SELECT MaVe FROM ve WHERE MaVe=?',[control]))
+            self.assertTrue(sql('SELECT MaSuatChieu FROM suatchieu WHERE MaSuatChieu=?',[show]))
+            self.assertTrue(sql('SELECT MaPhim FROM phim WHERE MaPhim=?',[movie]))
+            result=json.loads(php("require 'app.php';require 'services/backup_service.php';$p=validateSnapshot(file_get_contents(backupFilePath('"+backup+"')));$ids=array_column($p['tables']['ve'],'MaVe');echo json_encode([in_array("+str(paid)+",$ids),in_array("+str(pending)+",$ids)]);"))
+            self.assertEqual(result,[True,True])
+            self.assertEqual(sql("SELECT COUNT(*) AS n FROM nhatky WHERE TenTaiKhoan=? AND HanhDong='delete' AND DoiTuong='ve' AND MaDoiTuong IN (?,?)",[self.tag+'-0',str(paid),str(pending)])[0]['n'],2)
+            self.assertIn('Trước xóa vé',self.browsers[0].request('dulieu.php')[2])
+            self.browsers[0].request('xoave.php',confirm)
+            self.assertTrue(sql('SELECT MaVe FROM ve WHERE MaVe=?',[control]))
+            self.assertEqual(self.browsers[0].request('backups/'+backup)[0],403)
+            single=self.browsers[0].request('xoave.php',dict(fields,single_id=str(control)))[2]
+            self.assertIn('chuẩn bị xóa 1 vé',single)
+        finally:
+            path=ROOT/'backups'/backup
+            if path.is_file(): path.unlink()
+
+    def test_29_movie_purge_with_paid_tickets(self):
+        title=self.tag+'-purge-movie'
+        product=self.create_product('movie-purge')
+        sql("INSERT INTO phim(TenPhim,ThoiLuong,TrangThai) VALUES (?,120,'DangChieu')",[title],False)
+        movie=sql('SELECT MaPhim FROM phim WHERE TenPhim=?',[title])[0]['MaPhim']
+        self.fixture.setdefault('extra_movies',[]).append(movie)
+        sql('INSERT INTO theloai(TenTheLoai) VALUES (?)',[self.tag+'-purge-genre'],False)
+        genre=sql('SELECT MaTheLoai FROM theloai WHERE TenTheLoai=?',[self.tag+'-purge-genre'])[0]['MaTheLoai']
+        self.fixture.setdefault('extra_genres',[]).append(genre)
+        sql('INSERT INTO phim_theloai(MaPhim,MaTheLoai) VALUES (?,?)',[movie,genre],False)
+        sql("INSERT INTO suatchieu(MaPhim,MaPhong,ThoiGianBatDau,ThoiGianKetThuc,GiaVe,TrangThai) VALUES (?,?,'2099-12-06 19:00:00','2099-12-06 21:00:00',100000,'MoBan')",[movie,self.fixture['room']],False)
+        show=sql('SELECT MaSuatChieu FROM suatchieu WHERE MaPhim=?',[movie])[0]['MaSuatChieu']
+        control,_=self.book()
+        old_show=self.fixture['show']
+        try:
+            self.fixture['show']=show
+            paid,_=self.book()
+            self.select_order(paid,product,1)
+            self.pay(paid)
+            pending,_=self.book()
+        finally:
+            self.fixture['show']=old_show
+        sql('INSERT INTO danhgia(MaPhim,MaTaiKhoan,Diem,NoiDung) VALUES (?,?,5,?)',[movie,self.fixture['users'][2],self.tag+'-purge-review'],False)
+        path='gophim.php?id='+str(movie)
+        self.assertEqual(self.browsers[1].request(path)[0],403)
+        self.assertEqual(self.browsers[2].request(path)[0],403)
+        html=self.browsers[0].request(path)[2]
+        token=re.search(r'name="purge_token" value="([^"]+)"',html).group(1)
+        fields={'csrf':self.tokens[0],'action':'purge','id':str(movie),'purge_token':token,'confirm_name':'WRONG'}
+        self.assertEqual(self.browsers[0].request(path,dict(fields,csrf='bad'))[0],403)
+        _,_,html=self.browsers[0].request(path,fields)
+        self.assertIn('Nhập đúng tên phim',html)
+        self.assertTrue(sql('SELECT MaPhim FROM phim WHERE MaPhim=?',[movie]))
+        fields.update(confirm_name=title,purge_token=re.search(r'name="purge_token" value="([^"]+)"',html).group(1))
+        sql('UPDATE ve SET TenNguoiMua=? WHERE MaVe=?',[self.tag+'-purge-changed',paid],False)
+        html=self.browsers[0].request(path,fields)[2]
+        self.assertIn('dữ liệu liên quan đã thay đổi',html)
+        self.assertTrue(sql('SELECT MaVe FROM ve WHERE MaVe=?',[paid]))
+        fields['purge_token']=re.search(r'name="purge_token" value="([^"]+)"',html).group(1)
+        _,url,html=self.browsers[0].request(path,fields)
+        self.assertIn('phim.php',url)
+        backup=re.search(r'before-movie-delete-\d{8}-\d{6}-[a-f0-9]{16}\.json',html).group(0)
+        try:
+            for table in ['phim','suatchieu','danhgia','phim_theloai']:
+                self.assertFalse(sql('SELECT MaPhim FROM '+table+' WHERE MaPhim=?',[movie]))
+            for table in ['ve','thanhtoan','donhang','donhang_sanpham']:
+                self.assertFalse(sql('SELECT MaVe FROM '+table+' WHERE MaVe IN (?,?)',[paid,pending]))
+            self.assertTrue(sql('SELECT MaVe FROM ve WHERE MaVe=?',[control]))
+            self.assertTrue(sql('SELECT MaTheLoai FROM theloai WHERE MaTheLoai=?',[genre]))
+            self.assertTrue(sql('SELECT MaSanPham FROM sanpham WHERE MaSanPham=?',[product]))
+            self.assertTrue(sql('SELECT MaPhong FROM phongchieu WHERE MaPhong=?',[self.fixture['room']]))
+            self.assertTrue(sql("SELECT MaNhatKy FROM nhatky WHERE TenTaiKhoan=? AND DoiTuong='phim' AND HanhDong='delete' AND MaDoiTuong=?",[self.tag+'-0',str(movie)]))
+            self.assertIn('Trước xóa phim',self.browsers[0].request('dulieu.php')[2])
+            result=php("require 'app.php';require 'services/backup_service.php';$p=validateSnapshot(file_get_contents(backupFilePath('"+backup+"')));echo in_array("+str(movie)+",array_column($p['tables']['phim'],'MaPhim'))?'yes':'no';")
+            self.assertEqual(result,'yes')
+            self.assertEqual(self.browsers[0].request(path,fields)[0],404)
+        finally:
+            file=ROOT/'backups'/backup
+            if file.is_file(): file.unlink()
 
     def test_15_routes_and_asset_compatibility(self):
         for path in ['dashboard.php','phim.php','theloai.php','phong.php','ghe.php','sanpham.php','khuyenmai.php','giaodien.php?tab=footer','giaodien.php?tab=identity','giaodien.php?tab=banners','giaodien.php?tab=home','giaodien.php?tab=colors','giaodien.php?tab=notice','index.php?view=live','thongke.php']:

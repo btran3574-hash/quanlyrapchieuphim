@@ -2,6 +2,10 @@
 require_once __DIR__ . '/database_health.php';
 require_once dirname(__DIR__).'/includes/database_lock.php';
 const BACKUP_MAX_BYTES=20*1024*1024;
+const BACKUP_FILE_PATTERN='/^(manual|before-restore|before-ticket-delete|before-movie-delete)-[0-9]{8}-[0-9]{6}-[a-f0-9]{16}\.json$/D';
+function backupKinds() {
+    return ['manual'=>'Thủ công','before-restore'=>'Trước khôi phục','before-ticket-delete'=>'Trước xóa vé','before-movie-delete'=>'Trước xóa phim'];
+}
 function backupContract() {
     $contract=schemaContract();
     // Audit history and migration bookkeeping must survive a business-data restore.
@@ -57,9 +61,13 @@ function validateSnapshot($json) {
     return $payload;
 }
 function storeSnapshot($json,$kind='manual') {
-    if (!in_array($kind,['manual','before-restore'],true)) throw new LogicException('Invalid backup kind.');
+    if (!isset(backupKinds()[$kind])) throw new LogicException('Invalid backup kind.');
     $name=$kind.'-'.date('Ymd-His').'-'.bin2hex(random_bytes(8)).'.json';
-    if (file_put_contents(backupDirectory().'/'.$name,$json,LOCK_EX)===false) throw new RuntimeException('Không lưu được bản sao lưu. Chưa thay đổi dữ liệu.');
+    $path=backupDirectory().'/'.$name;
+    if (file_put_contents($path,$json,LOCK_EX)!==strlen($json)) {
+        if (is_file($path)) unlink($path);
+        throw new RuntimeException('Không lưu đầy đủ bản sao lưu. Chưa thay đổi dữ liệu.');
+    }
     @chmod(backupDirectory().'/'.$name,0600);
     return $name;
 }
@@ -77,7 +85,7 @@ function createBackup($actor) {
     } catch (Throwable $e) {if ($pdo->inTransaction()) $pdo->rollBack();throw $e;}
 }
 function backupFilePath($name) {
-    if (!preg_match('/^(manual|before-restore)-[0-9]{8}-[0-9]{6}-[a-f0-9]{16}\.json$/D',$name)) throw new RuntimeException('Tên bản sao lưu không hợp lệ.');
+    if (!preg_match(BACKUP_FILE_PATTERN,$name)) throw new RuntimeException('Tên bản sao lưu không hợp lệ.');
     $file=backupDirectory().'/'.$name;
     if (!is_file($file) || is_link($file)) throw new RuntimeException('Không tìm thấy bản sao lưu.');
     return $file;
@@ -86,8 +94,9 @@ function backupList() {
     $files=glob(backupDirectory().'/*.json')?:[];
     $rows=[];
     foreach ($files as $file) {
-        if (!preg_match('/^(manual|before-restore)-[0-9]{8}-[0-9]{6}-[a-f0-9]{16}\.json$/D',basename($file))) continue;
-        $rows[]=['name'=>basename($file),'size'=>filesize($file),'time'=>filemtime($file),'automatic'=>str_starts_with(basename($file),'before-restore-')];
+        if (!preg_match(BACKUP_FILE_PATTERN,basename($file),$matches)) continue;
+        $label=backupKinds()[$matches[1]];
+        $rows[]=['name'=>basename($file),'size'=>filesize($file),'time'=>filemtime($file),'automatic'=>str_starts_with(basename($file),'before-'),'label'=>$label];
     }
     usort($rows,fn($a,$b)=>$b['time']<=>$a['time'] ?: strcmp($b['name'],$a['name']));
     return array_slice($rows,0,20);

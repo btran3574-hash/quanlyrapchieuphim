@@ -8,6 +8,8 @@ Run from the project root with XAMPP Apache and MySQL running:
   python tests\commerce_admin_browser.py --base-url http://localhost:8080/Quanlyrapchieuphim
   C:\xampp\php\php.exe tests\backup_restore.php
   python tests\data_browser.py --base-url http://localhost:8080/Quanlyrapchieuphim
+  python tests\ticket_deletion_browser.py --base-url http://localhost:8080/Quanlyrapchieuphim
+  python tests\movie_purge_browser.py --base-url http://localhost:8080/Quanlyrapchieuphim
 
 integration.py creates uniquely named temporary accounts, rooms and tickets in
 the configured database. It removes only those fixtures in a finally block.
@@ -110,5 +112,39 @@ MySQL CREATE DATABASE privilege. No live data is restored by that test.
 data_browser.py tests actual download/upload/preview, invalid confirmation,
 cancellation, malformed files and the audit screen in Edge/mobile. It never
 confirms restoration against the configured application database.
+
+Admin ticket deletion: ve.php offers individual deletion and page-scoped bulk
+selection. xoave.php accepts only CSRF-protected admin POSTs. A 10-minute
+session-bound preview lists every affected row, with a snapshot hash that is
+rechecked under an exclusive application gate and database locks. Confirmation
+requires XOA VE. Before any DELETE, a complete before-ticket-delete snapshot
+must be saved; failure rolls back without deleting tickets. Cascades remove
+payments/orders/line items; movies/shows/seats/accounts remain. Reviews are
+removed only when no paid ticket remains for that customer/movie. Deleted
+tickets no longer contribute revenue or coupon usage; this is not a refund.
+The snapshot is downloadable in Data settings, labelled Truoc xoa ve.
+Integration test 28 covers permissions, stale previews, confirmation, cascades,
+snapshots, audit and replay prevention with isolated test records only.
+backup_restore.php also verifies conditional review preservation/removal and
+snapshot creation during ticket deletion in its disposable database.
+ticket_deletion_browser.py tests row deletion preview, select-all, mobile
+confirmation and actual deletion of its own generated fixtures only.
+
+Whole-movie purge: gophim.php offers an admin-only session-bound 10-minute
+confirmation requiring the exact movie title. services/movie_purge.php rechecks
+the complete dependency snapshot under an exclusive application gate/database
+locks, saves a before-movie-delete backup, then deletes the movie's tickets,
+payment/order/item cascades, shows, reviews and genre links in one transaction.
+Featured/banner references are pruned in both draft and published settings.
+Rooms/seats/accounts/genres/coupons/products and physical poster files remain.
+Audit history remains and Data settings lists the snapshot as Truoc xoa phim.
+Normal archival still preserves history and enforces existing restrictions.
+Integration test 29 checks paid-ticket purge, stale/wrong confirmation,
+permissions, snapshot, cascade scope and journal. backup_restore.php injects
+a failing DELETE trigger in its disposable database to verify full rollback,
+then verifies successful purge and appearance cleanup without harming a control
+movie. movie_purge_browser.py checks the real mobile confirmation flow using
+only the movie/tickets created by its own fixture. No existing demo film is
+purged by these tests.
 commerce_browser.py requires Python Playwright and installed Edge; it verifies
 the desktop/mobile checkout in a real browser and removes its own fixtures.
